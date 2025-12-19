@@ -11,9 +11,12 @@ from crawl_ai import filter_links
 
 # -------------------- STATE --------------------
 
+
 class MessagesState(TypedDict):
     messages: Annotated[list[AnyMessage], operator.add]
-    pages: Annotated[dict[str, list[str]], operator.or_]  # now stores links, not markdown
+    pages: Annotated[
+        dict[str, list[str]], operator.or_
+    ]  # now stores links, not markdown
     current_url: str | None
     next_step: str | None
     next_url: str | None
@@ -101,21 +104,24 @@ Only output the JSON object — no additional text.
 
 # -------------------- NODES --------------------
 
+
 async def start_node(state: MessagesState) -> dict:
     url = state["messages"][0]["content"].strip()
     return {
         "current_url": url,
-        "messages": [{"role": "system", "content": f"Starting crawl at {url}"}]
+        "messages": [{"role": "system", "content": f"Starting crawl at {url}"}],
     }
 
 
 async def crawl_page_node(state: MessagesState) -> dict:
     try:
         url = state["current_url"]
-        links= await filter_links(url)
+        links = await filter_links(url)
         return {
             "pages": {url: links},
-            "messages": [{"role": "system", "content": f"Fetched {len(links)} links at {url}"}]
+            "messages": [
+                {"role": "system", "content": f"Fetched {len(links)} links at {url}"}
+            ],
         }
     except Exception as e:
         return {"messages": [{"role": "system", "content": f"Failed crawling {url}"}]}
@@ -128,7 +134,7 @@ async def analyze_page_for_next_step(state: MessagesState) -> dict:
     response = await model.ainvoke(
         [
             {"role": "system", "content": state["analyze_page_system_prompt"]},
-            {"role": "user", "content": "\n".join(links)}
+            {"role": "user", "content": "\n".join(links)},
         ]
     )
 
@@ -149,31 +155,42 @@ async def decide_next_step_node(state: MessagesState) -> dict:
     return {
         "next_step": action,
         "current_url": next_url or state["current_url"],
-        "messages": [{"role": "system", "content": f"Action: {action} - Next: {next_url}"}]
+        "messages": [
+            {"role": "system", "content": f"Action: {action} - Next: {next_url}"}
+        ],
     }
 
 
 def end_node(state: MessagesState) -> dict:
     if state.get("next_step") == "CAREERS_PAGE_FOUND":
         return {
-            "messages": [{"role": "system", "content": f"Final careers page found: {state['current_url']}"}],
-            "careers_page": state["current_url"]
+            "messages": [
+                {
+                    "role": "system",
+                    "content": f"Final careers page found: {state['current_url']}",
+                }
+            ],
+            "careers_page": state["current_url"],
         }
 
     return {
         "messages": [{"role": "system", "content": "No valid careers page found."}],
-        "careers_page": None
+        "careers_page": None,
     }
 
 
 def next_step_router(state: MessagesState) -> str:
     match state.get("next_step"):
-        case "NEXT_LINK_TO_CRAWL": return "crawl_page_node"
-        case "CAREERS_PAGE_FOUND" | "NO_PROMISING_LINKS": return "end_node"
-        case _: return "end_node"
+        case "NEXT_LINK_TO_CRAWL":
+            return "crawl_page_node"
+        case "CAREERS_PAGE_FOUND" | "NO_PROMISING_LINKS":
+            return "end_node"
+        case _:
+            return "end_node"
 
 
 # -------------------- BUILD AGENT --------------------
+
 
 def build_agent():
     graph = StateGraph(MessagesState)
@@ -194,6 +211,7 @@ def build_agent():
 
 # -------------------- RUN --------------------
 
+
 async def run_agent(agent, start_state):
     final_state = await agent.ainvoke(start_state)
     return final_state
@@ -202,7 +220,7 @@ async def run_agent(agent, start_state):
 if __name__ == "__main__":
     start_state = {
         "messages": [{"role": "user", "content": "https://www.luxidgroup.com/"}],
-        "analyze_page_system_prompt": ANALYZE_PAGE_FOR_NEXT_STEP_PROMPT
+        "analyze_page_system_prompt": ANALYZE_PAGE_FOR_NEXT_STEP_PROMPT,
     }
 
     agent = build_agent()

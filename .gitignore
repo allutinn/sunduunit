@@ -1,6 +1,19 @@
-prompts
-venv
+# Virtual env & env-variables
 .env
+venv
+
+# Old (remove these at some point) 
+prompts
 old
-__pycache__
 logs
+
+# Compiled tests
+test/compiled/
+
+# Python build artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+build/
+dist/

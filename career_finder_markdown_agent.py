@@ -17,8 +17,8 @@ class MessagesState(TypedDict):
     next_step: str | None
     next_url: str | None
     careers_page: str | None
-    analyze_page_system_prompt: str # Caches system prompt for token efficiency
-    
+    analyze_page_system_prompt: str  # Caches system prompt for token efficiency
+
 
 model = ChatOpenAI(
     model="gpt-4.1-mini",
@@ -52,7 +52,6 @@ A careers page can include filters and pagination controls if that page already 
 
 Direct links to ATS (job portals) are valid if they lead to full listings, not single application pages.
 """
-
 
 
 ANALYZE_PAGE_FOR_NEXT_STEP_PROMPT = f"""
@@ -112,7 +111,7 @@ async def start_node(state: MessagesState) -> dict:
 
     return {
         "current_url": url,
-        "messages": [{"role": "system", "content": f"Starting crawl at {url}"}]
+        "messages": [{"role": "system", "content": f"Starting crawl at {url}"}],
     }
 
 
@@ -122,49 +121,66 @@ async def crawl_page_node(state: MessagesState) -> dict:
 
     response = await fetch_page_markdown(url)
 
-    if response['status'] == 'success':  
-        markdown = response['content']
+    if response["status"] == "success":
+        markdown = response["content"]
         return {
             "pages": {url: markdown},
-            "messages": [{"role": "system", "content": f"Fetched markdown for url {url}"}]
+            "messages": [
+                {"role": "system", "content": f"Fetched markdown for url {url}"}
+            ],
         }
+
 
 async def analyze_page_for_next_step(markdown, state: MessagesState) -> dict:
     """Asks the LLM what to do next and returns parsed JSON."""
     response = await model.ainvoke(
         [
             {"role": "system", "content": state["analyze_page_system_prompt"]},
-            {"role": "user", "content": markdown}
+            {"role": "user", "content": markdown},
         ]
     )
 
     return json.loads(response.content.strip())
 
+
 async def decide_next_step_node(state: MessagesState) -> dict:
-    current_url = state['current_url']
-    markdown = state['pages'][current_url]
+    current_url = state["current_url"]
+    markdown = state["pages"][current_url]
 
     response = await analyze_page_for_next_step(markdown, state)
 
-    next_step = response.get('action')
-    next_url = response.get('next_link')
+    next_step = response.get("action")
+    next_url = response.get("next_link")
 
     return {
         "next_step": next_step,
         "current_url": next_url or state["current_url"],
-        "messages": [{"role": "system", "content": f"Decided next step: {next_step} for url {current_url}. {'Next url: ' + next_url if next_url else ''}"}]
+        "messages": [
+            {
+                "role": "system",
+                "content": f"Decided next step: {next_step} for url {current_url}. {'Next url: ' + next_url if next_url else ''}",
+            }
+        ],
     }
+
 
 def end_node(state: MessagesState) -> dict:
     last_step = state.get("next_step")
     if last_step == "CAREERS_PAGE_FOUND":
         return {
-            "messages": [{"role": "system", "content": f"Succesfully returned careers page: {state['current_url']}"}],
-            "careers_page": state['current_url']
+            "messages": [
+                {
+                    "role": "system",
+                    "content": f"Succesfully returned careers page: {state['current_url']}",
+                }
+            ],
+            "careers_page": state["current_url"],
         }
     else:
         return {
-            "messages": [{"role": "system", "content": f"Failed to receive careers page"}],
+            "messages": [
+                {"role": "system", "content": f"Failed to receive careers page"}
+            ],
         }
 
 
@@ -183,6 +199,7 @@ def next_step_router(state: MessagesState) -> str:
     else:
         return "end_node"
 
+
 def build_agent():
     graph = StateGraph(MessagesState)
 
@@ -191,16 +208,12 @@ def build_agent():
     graph.add_node("decide_next_step_node", decide_next_step_node)
     graph.add_node("end_node", end_node)
 
-    graph.add_conditional_edges(
-        "decide_next_step_node",
-        next_step_router
-    )
+    graph.add_conditional_edges("decide_next_step_node", next_step_router)
 
     graph.add_edge(START, "start_node")
     graph.add_edge("start_node", "crawl_page_node")
     graph.add_edge("crawl_page_node", "decide_next_step_node")
     graph.add_edge("end_node", END)
-
 
     return graph.compile()
 
@@ -229,10 +242,11 @@ async def run_agent(agent, start_state):
     print(f"Final state saved to: {output_path}")
     print("======================================\n")
 
+
 if __name__ == "__main__":
     start_state = {
         "messages": [{"role": "user", "content": "https://almpartners.fi"}],
-        "analyze_page_system_prompt": ANALYZE_PAGE_FOR_NEXT_STEP_PROMPT
+        "analyze_page_system_prompt": ANALYZE_PAGE_FOR_NEXT_STEP_PROMPT,
     }
 
     agent = build_agent()

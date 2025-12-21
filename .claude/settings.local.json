@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python find_careers_page_agent.py:*)"
+    ]
+  }
+}

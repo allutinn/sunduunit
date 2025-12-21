@@ -5,8 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "suduuni"
 version = "0.1.0"
-description = ""
-dependencies = []
+description = "Use uv to install dependencies here. 'pip install uv' in your environment and uv add <library>"
+dependencies = [
+    "langchain>=1.2.0",
+    "langchain-azure-ai>=1.0.0",
+    "langgraph>=1.0.5",
+    "playwright>=1.57.0",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
